@@ -1,0 +1,61 @@
+---
+id: deploy-on-vps-e7121242
+agent: human
+priority: 6
+depends-on:
+  - single-user-login-e5a40d7f
+  - container-image-ea8049f8
+---
+# deploy on the VPS
+
+## Description
+
+Deployment, not code: the app runs on the VPS behind the reverse proxy that already serves the
+main domain, on a subdomain, with a real certificate. A PWA installs and a service worker runs only
+in a secure context, so this is what turns "a page in a tab" into an installed app on Android — and
+`localhost` already gives that context during development, which is why nothing before this ticket
+needs it.
+
+Decided: VPS plus a subdomain of the existing domain. Rejected — ngrok (a borrowed origin, and the
+free tier fronts HTML with an interstitial), a self-signed CA trusted on every device (the iOS trust
+ritual), Tailscale (fine, but a tailnet is not needed when the VPS and its certificate already
+exist), and Go terminating TLS itself (the proxy on the VPS already does ACME).
+
+## Acceptance criteria
+
+Deployment half, on the VPS:
+
+- a subdomain of the main domain, `A`/`AAAA` to the VPS, HTTPS with a Let's Encrypt certificate
+  renewed by whatever is already doing that on the box, and HTTP redirecting to HTTPS.
+- orc.man binds loopback on the VPS and is reachable only through the proxy; the proxy sets
+  `X-Forwarded-Proto: https`, which `single-user-login-e5a40d7f` reads for the cookie's `Secure`
+  flag.
+- the VPS shares the VPN with the harness, which is what makes `deliver_to` dialable from here
+  (`deliver-choice-answers-0099577f`). With no route, an answer is held with a retry button and
+  nothing more.
+- `data_dir` is a real, backed-up path, not the container's temporary one: README says where it
+  lives, how it is backed up, and how to restore it. The JSONL logs are the whole product; losing
+  them is the one unrecoverable failure here.
+- the login exists before the subdomain resolves: an unauthenticated app on a public hostname is a
+  chat server for whoever finds it.
+- two checks done by hand and recorded in README: streaming replies arrive incrementally through the
+  proxy rather than all at once (buffering off for this location), and Chrome offers to install the
+  app.
+- HSTS is enabled only after HTTPS is known good, with the reason written next to it.
+
+Documentation half:
+
+- README gains a Deployment section: the subdomain, where the certificate comes from, where the data
+  lives, how to restart, and how to roll back.
+- README states that push subscriptions are bound to the exact origin, so changing subdomain or
+  adding a port invalidates every one of them (`web-push-offers-b93b4fed`).
+- README's Status section drops anything still claiming the app is loopback-only for deployment.
+
+## Plan
+
+No application code: the code that made this possible (`trust_proxy_headers`, the `Secure` cookie,
+the scheme in `/health`) lives in `single-user-login-e5a40d7f`, and the image in
+`container-image-ea8049f8`. Write the proxy location block into this ticket's results so the next
+deployment is a copy-paste rather than a reconstruction.
+
+_Agents append their results here as they work._
