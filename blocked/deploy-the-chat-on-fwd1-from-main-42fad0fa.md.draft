@@ -1,0 +1,49 @@
+---
+id: deploy-the-chat-on-fwd1-from-main-42fad0fa
+agent: human
+priority: 5
+---
+# deploy the chat on fwd1 from main, and make it say what it is
+
+## Description
+
+fwd1 serves the chat at `0.0.0.0:8097`, behind `https://ai.external.calebmfrench.com`, from an image
+called `orc-man-server:latest`, with `/srv/orc.man/config.yaml` and `/srv/orc.man/data` mounted into
+it. It is not built from this checkout, and there is no way to find out which commit it *was* built
+from: the binary answers nothing about itself, so the file's date is the only evidence, and a date is
+not a commit.
+
+That is a footnote until `drive-the-mailbox-from-a-conversation` lands, and then it is the whole
+problem: the phone would be talking to a build nobody can name, on a host nobody can say is behind or
+ahead, and a report of "the ticket tools don't work" has no answer except going to look. Deploy from
+the checkout, and make the running thing say what it is, in that order.
+
+## Acceptance criteria
+
+- `orc.man version` prints the commit and the build time, stamped in at link time, and the word `dev`
+  when nothing stamped it - a plain `go build` and a test binary must not claim a release they are
+  not. orc.ai's `scripts/build` and `scripts/install` do this now and are the model, including the
+  `--dirty` in `git describe --always --dirty` and the install that refuses a binary stamped `dev`.
+- `version` is logged as the server comes up, so the log answers which build was serving at the time
+  something went wrong, and `docker logs` on that container says it without anybody having to ask the
+  binary what tag it was built under.
+- The tests prove the stamp arrived rather than compiled: build with the script, run the binary, fail
+  if the answer is `dev`. A `-X` into a variable the linker decides nobody reads is a silent success.
+- The image builds from this checkout's `Dockerfile`, and fwd1 runs it with the existing config and
+  data mounts unchanged. **No data moves in this ticket, and `/srv` stays out of git** - it is not a
+  repository, it does not become one, and the deployed server's config file, which holds a router key,
+  is not the same file as this repo's committed `config.yaml` and never gets copied onto it.
+- A clean restart is proven on the box, not assumed: stop, start, and read the log for the new
+  `version` line with the existing conversations still opening. If something left behind by the stop -
+  a lock naming a pid that is no longer the server, most likely, since this program keeps one to
+  guard a single data directory - keeps the new container down, that belongs to this ticket to fix
+  rather than to work around by hand, because the workaround is the thing that will be forgotten.
+- Rollback is named in the results: the tag the box ran before, and the one command that goes back to
+  it.
+- Tests: `version`'s output shape and its `dev` default; the install script refusing an unstamped
+  binary; the built binary carrying a commit this repository has; and the existing store tests
+  unaffected, since a stamp must not be a reason a data directory reads differently.
+
+## Plan
+
+_Agents append their results here as they work._

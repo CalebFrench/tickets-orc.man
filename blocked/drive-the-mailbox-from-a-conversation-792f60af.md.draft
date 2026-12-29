@@ -1,0 +1,62 @@
+---
+id: drive-the-mailbox-from-a-conversation-792f60af
+agent: human
+priority: 5
+---
+# drive the mailbox from a conversation
+
+## Description
+
+This README's first paragraph promises one direction: *the first source is orc.ai - a ticket that
+moves to `blocked/` needs a human decision, so an event arrives with the options, the person picks
+one, and the choice is sent back to orc.ai*. That leg is built: source tokens and ownership, the
+`/v1/sources/*` endpoints, offers with buttons answered once and posted back over a retrying ladder,
+Web Push to the phone. The other direction has nothing. The only things this program calls over a
+network are a model, a callback, and a push service.
+
+So the phone can be told about a ticket and cannot make one. Add an MCP client pointed at orc.ai's
+operator endpoint (`serve-an-operator-mcp-endpoint`, in that project's mailbox - a dependency a
+`depends-on:` line cannot carry across two mailboxes, so it is said here instead) and give the model
+those tools, so *make a ticket for the header row and send it to the coder* is a sentence that works
+from a phone.
+
+## Acceptance criteria
+
+- Config: the operator endpoint's base URL and the path to a file holding its token, mode 0600, both
+  documented in the example config. A token in the config file itself is refused, because this repo's
+  `config.yaml` is committed and one that lands there is a secret in git - the reasoning fwd1's
+  `/srv/orc.man/config.yaml` exists to keep out of the tree.
+- **With no orc.ai configured, or one that cannot be reached, the chat starts and behaves exactly as
+  today**, with the ticket tools simply absent and one line at startup saying which. The router was
+  made a non-startup-dependency for the same reason in orc.ai's
+  `generate-the-model-catalog-from-a-subcommand`; a chat that cannot open because its runner is down
+  is worse than a chat without a runner.
+- One tool per command the operator endpoint offers, named the way the CLI names it, so the phone's
+  vocabulary and the keyboard's are the same words.
+- **A project the caller does not run, and an agent the project does not have, are both refused here,
+  before anything leaves the process, and the refusal says what the real choices were.** This is the
+  failure the ticket exists to avoid: a model inventing `implementer` for a project whose agents are
+  `coder`, `review` and `commit`, or `orc.ai` for a project it has never heard of. The project list
+  and the agent names come from the endpoint's own reads, fetched at startup and refreshable, never
+  hard-coded here.
+- Tool results reach the conversation as text a person reads, not as JSON pasted into the transcript:
+  what moved, from where to where, and what will happen next. A `complete` in particular leads with
+  whether it merged or whether the project's checks stopped it, which is the one line worth reading
+  on a phone.
+- They route by shape the way `set_timer` and `ask_user` already do, so a turn that both does a thing
+  and asks a question still projects into a clean transcript - the same rule the schedule tools were
+  routed by.
+- A failed write is reported with orc.ai's reason and **never retried on the person's behalf**.
+  `complete` and `task_remove` are not idempotent, and a client that retries a merge because the
+  response was slow is a client that merges twice when the first one had only its reply lost.
+- Nothing in this ticket posts events as a source, starts a conversation from orc.ai, or implements
+  any part of the offers ladder. That half exists already and is orc.ai's to send; doing a piece of it
+  here so a result is visible in the chat is how two halves end up disagreeing about one protocol.
+- Tests: each tool against a stub of the operator endpoint, including its error replies; the
+  unknown-project and unknown-agent refusals proving nothing went over the wire; the missing-config
+  and unreachable-orc.ai startups, both serving the chat with a log line; and one that a model turn
+  which calls a ticket tool and `ask_user` in the same turn projects as the transcript says it should.
+
+## Plan
+
+_Agents append their results here as they work._
