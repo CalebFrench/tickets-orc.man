@@ -530,3 +530,16 @@ No docker daemon, no socket, no ssh client here, so the deploy/restart/rollback 
 6. `docker exec orc.man /orc.man version` while up; for an exited container, `docker run --rm --entrypoint /orc.man orc-man-server:<tag> version`.
 7. `docker kill -s KILL orc.man && docker start orc.man` → up again, conversations intact, takeover line present. If it ever exits with `open /data/orc.man.lock: no such file or directory` again, that is item 1 not deployed.
 8. Rollback: `docker rm -f orc.man && docker run -d … orc-man-server:<old tag>`. The lock format did not change, so old and new images can alternate on one data dir.
+
+---
+
+## Deployed, by the operator, on fwd1
+
+`orc-man-server:35ed8c6`, run spec taken off the container it replaced: network `orcman`,
+`0.0.0.0:8097 -> 8090`, `/srv/orc.man/data:/data` and `/srv/orc.man/config.yaml:ro`, restart
+`unless-stopped`. It comes up logging `orc.man commit=35ed8c6 built=...`, `/health` answers
+200, `/v1/conversations` answers 401, and the one conversation and the token table came across
+untouched. The image runs as `65532`, which is what the `USER` line always meant; `/srv/orc.man`
+was chowned to match, modes unchanged, the previous ownership recorded in
+`~/.local/state/orc.man-ownership-before-65532.txt`. Rollback container kept as
+`orc.man.pre-35ed8c6` on `orc-man-server:rollback-pre-stamp`.
